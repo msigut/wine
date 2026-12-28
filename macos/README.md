@@ -50,9 +50,12 @@ Build notes:
   `check_fbo_compat`.
 - On macOS 27, configure misreads `otool` output when detecting library
   sonames, so the script fixes up `include/config.h`.
-- Keep the x86_64 dylibs available at runtime, through
-  `DYLD_FALLBACK_LIBRARY_PATH`. If they are removed (for example by deleting
-  Wine Devel.app), Wine stops working.
+- Wine needs the x86_64 dylibs at runtime through `DYLD_FALLBACK_LIBRARY_PATH`.
+  To stop depending on Wine Devel.app, copy only what is needed into a folder
+  of your own (about 22 MB): `libfreetype.6`, `libgnutls.30`, `libvulkan.1`
+  and `libMoltenVK`, plus everything they reference through `@loader_path`
+  (`otool -L`). Add unversioned symlinks (`libfreetype.dylib`,
+  `libgnutls.dylib`, `libvulkan.dylib`) for building.
 
 ## Running the game
 
