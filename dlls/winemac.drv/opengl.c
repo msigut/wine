@@ -48,6 +48,7 @@ struct macdrv_context
     struct opengl_context   base;
     WineOpenGLContext      *context;
     int                     swap_interval;
+    BOOL                    has_drawable;   /* the context has been activated with a drawable before */
 };
 
 static struct macdrv_context *macdrv_context_from_opengl_context(struct opengl_context *base)
@@ -67,6 +68,8 @@ static const GLubyte *(*pglGetString)(GLenum name);
 static PFN_glGetIntegerv pglGetIntegerv;
 static void (*pglReadPixels)(GLint x, GLint y, GLsizei width, GLsizei height,
                              GLenum format, GLenum type, void *pixels);
+static void (*pglScissor)(GLint x, GLint y, GLsizei width, GLsizei height);
+static void (*pglViewport)(GLint x, GLint y, GLsizei width, GLsizei height);
 
 
 struct color_mode {
@@ -1846,6 +1849,8 @@ static BOOL macdrv_pbuffer_create(HDC hdc, int format, SIZE size, BOOL largest, 
 static BOOL macdrv_context_activate(struct opengl_context *base, struct opengl_drawable *draw, struct opengl_drawable *read)
 {
     struct macdrv_context *context = macdrv_context_from_opengl_context(base);
+    GLint viewport[4], scissor[4];
+    BOOL restore;
 
     TRACE("context %p, draw %s, read %s\n", context, debugstr_opengl_drawable(draw), debugstr_opengl_drawable(read));
 
@@ -1853,8 +1858,25 @@ static BOOL macdrv_context_activate(struct opengl_context *base, struct opengl_d
 
     /* set the context current before selecting the view, preventing incorrect modification of the context viewport */
     CGLSetCurrentContext(context->base.host_context);
+
+    /* macOS may still reset the viewport and scissor box to the view size when the view is
+     * (re)attached, e.g. after it has been resized. The viewport is only supposed to be
+     * initialized the first time a context is made current with a drawable, keep it otherwise. */
+    if ((restore = draw && context->has_drawable))
+    {
+        pglGetIntegerv(GL_VIEWPORT, viewport);
+        pglGetIntegerv(GL_SCISSOR_BOX, scissor);
+    }
+
     macdrv_context_select_drawable(context, draw);
     CGLSetCurrentContext(context->base.host_context);
+
+    if (restore)
+    {
+        pglViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        pglScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+    }
+    if (draw) context->has_drawable = TRUE;
 
     return TRUE;
 }
@@ -2112,6 +2134,8 @@ UINT macdrv_OpenGLInit(UINT version, const struct opengl_funcs *opengl_funcs, co
     LOAD_FUNCPTR(glGetString);
     LOAD_FUNCPTR(glReadPixels);
     LOAD_FUNCPTR(glCopyColorTable);
+    LOAD_FUNCPTR(glScissor);
+    LOAD_FUNCPTR(glViewport);
 
     if (!init_gl_info())
         goto failed;
