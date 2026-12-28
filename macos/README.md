@@ -52,10 +52,13 @@ Build notes:
   sonames, so the script fixes up `include/config.h`.
 - Wine needs the x86_64 dylibs at runtime through `DYLD_FALLBACK_LIBRARY_PATH`.
   To stop depending on Wine Devel.app, copy only what is needed into a folder
-  of your own (about 22 MB): `libfreetype.6`, `libgnutls.30`, `libvulkan.1`
-  and `libMoltenVK`, plus everything they reference through `@loader_path`
-  (`otool -L`). Add unversioned symlinks (`libfreetype.dylib`,
-  `libgnutls.dylib`, `libvulkan.dylib`) for building.
+  of your own (22 libraries, about 22 MB) and point `X86LIBS` at it:
+  ```sh
+  macos/bundle-dylibs.sh ".../Wine Devel.app/Contents/Resources/wine/lib" ../x86libs
+  ```
+  The script copies `libfreetype.6`, `libgnutls.30`, `libvulkan.1` and
+  `libMoltenVK` plus everything they reference through `@loader_path`, and
+  adds the unversioned symlinks needed for building.
 
 ## Running the game
 
