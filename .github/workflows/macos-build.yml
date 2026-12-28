@@ -1,0 +1,54 @@
+name: macOS build
+
+on:
+  push:
+    branches: [macos-build, 'macos-*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          brew update
+          brew install bison flex pkg-config gettext mingw-w64 gnutls freetype sdl2 molten-vk vulkan-loader
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+
+      - name: Configure
+        run: |
+          mkdir build && cd build
+          ../configure \
+            --prefix="$GITHUB_WORKSPACE/install" \
+            --enable-archs=i386,x86_64 --enable-win64 \
+            --disable-tests --disable-winebth_sys \
+            --without-alsa --without-capi --with-coreaudio --without-dbus \
+            --without-ffmpeg --without-fontconfig --with-freetype --with-gettext \
+            --without-gettextpo --without-gphoto --with-gnutls --without-gssapi \
+            --without-gstreamer --without-inotify --without-krb5 --with-mingw \
+            --without-netapi --without-opengl --without-oss --with-pcap \
+            --without-pulse --without-sane --with-sdl --without-udev --without-usb \
+            --without-v4l2 --with-vulkan --without-wayland --without-x
+
+      - name: Build
+        run: cd build && make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Install
+        run: cd build && make install
+
+      - name: Package
+        run: |
+          cd install
+          tar -cJf "$GITHUB_WORKSPACE/wine-macos-${GITHUB_SHA::8}.tar.xz" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wine-macos-${{ github.sha }}
+          path: wine-macos-*.tar.xz
+          retention-days: 14
