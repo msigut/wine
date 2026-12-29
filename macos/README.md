@@ -72,11 +72,15 @@ Build notes:
 3. Don't use a virtual desktop. It works too, but only in a window.
 4. The game renders through wined3d (OpenGL). It doesn't need DXVK.
 5. Start the game with `macos/launch-game.sh` (see the example inside it).
-   About 30% of launches crash during wined3d GL initialisation
-   (`check_fbo_compat` / `draw_test_quad`, page fault in 32-bit code). This
-   happens with official Gcenx builds too, so it seems to be an upstream
-   wow64/Rosetta issue. The script kills Wine and retries until the game gets
-   past initialisation.
+   About half of the launches crash during wined3d GL initialisation (page
+   fault at `wow64cpu.dll+0x1245`, reading 0x2db5). The 32-bit code
+   far-jumps into the 64-bit `unix_call_32to64` thunk, but the CPU stays in
+   32-bit mode, so the first RIP-relative instruction
+   (`movl cs32_sel(%rip),%edx`) is decoded as an absolute read. The same jump
+   succeeds thousands of times before this, so it looks like an intermittent
+   Rosetta problem rather than a Wine logic bug. Disabling CSMT makes no
+   difference, and official Gcenx builds crash the same way. The script
+   retries at once when Wine exits, and after 12 s when it hangs.
 
 ---
 Written with the help of an AI assistant.

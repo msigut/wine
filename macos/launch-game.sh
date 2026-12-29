@@ -11,13 +11,15 @@ export WINEDEBUG=-all
 WINE="${WINE_PREFIX_DIR:?set WINE_PREFIX_DIR}/bin/wine"; WS="$WINE_PREFIX_DIR/bin/wineserver"
 "$WINE" reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f >/dev/null 2>&1
 cd "$GAME_DIR"
-for try in 1 2 3 4 5; do
+# A crashed start either exits (retry at once) or hangs (retry after 12 s).
+for try in 1 2 3 4 5 6 7 8; do
   rm -f "$LOG"
-  "$WINE" "$EXE" &
+  "$WINE" "$EXE" & pid=$!
   ok=0
-  for i in $(seq 1 30); do
-    sleep 1
+  for i in $(seq 1 24); do
+    sleep 0.5
     if grep -q "$MARK" "$LOG" 2>/dev/null; then ok=1; break; fi
+    kill -0 $pid 2>/dev/null || break
   done
   [ $ok = 1 ] && break
   "$WS" -k; sleep 1
